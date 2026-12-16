@@ -11,11 +11,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -24,15 +22,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.app.R
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatMessage
 import com.aistudio.app.data.model.MessageSender
@@ -66,7 +66,6 @@ fun MessageItemView(
         )
     }
 
-    // Reset copy state after 2 seconds
     LaunchedEffect(isCopied) {
         if (isCopied) {
             delay(2000)
@@ -80,7 +79,11 @@ fun MessageItemView(
             val label = if (isUser) "User Message" else "AI Response"
             clipboard.setPrimaryClip(ClipData.newPlainText(label, message.message))
             isCopied = true
-            Toast.makeText(context, if (isUser) "Message copied to clipboard" else "AI response copied to clipboard", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                if (isUser) "Message copied to clipboard" else "AI response copied to clipboard",
+                Toast.LENGTH_SHORT
+            ).show()
         } catch (e: Exception) {
             Toast.makeText(context, "Copy failed: ${e.message}", Toast.LENGTH_SHORT).show()
         }
@@ -89,33 +92,66 @@ fun MessageItemView(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalAlignment = if (isUser) Alignment.End else Alignment.Start
     ) {
-        // Sender Name & Timestamp
+        // Sender Header with Avatar Badge & Timestamp
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-        ) {
-            Text(
-                text = if (isUser) "You" else if (isAppError) "System Error" else "Gemini AI",
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                color = if (isAppError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+            modifier = Modifier.padding(
+                start = if (isUser) 56.dp else 2.dp,
+                end = if (isUser) 2.dp else 20.dp,
+                bottom = 4.dp
             )
+        ) {
+            if (!isUser) {
+                if (isAppError) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        modifier = Modifier.size(22.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                } else {
+                    Image(
+                        painter = painterResource(id = R.drawable.app_launcher_icon),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+
+            Text(
+                text = if (isUser) "You" else if (isAppError) "System Alert" else "Gemini AI",
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = if (isAppError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+            )
+
             if (isStreaming && !isUser) {
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                    modifier = Modifier.padding(vertical = 1.dp)
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
                         val infiniteTransition = rememberInfiniteTransition(label = "pulse")
                         val dotAlpha by infiniteTransition.animateFloat(
-                            initialValue = 0.3f,
+                            initialValue = 0.35f,
                             targetValue = 1f,
                             animationSpec = infiniteRepeatable(
                                 animation = tween(600, easing = LinearEasing),
@@ -130,18 +166,19 @@ fun MessageItemView(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = "Streaming...",
-                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, fontWeight = FontWeight.SemiBold),
+                            text = "Streaming",
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
                 }
             }
+
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = message.timestamp,
-                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
             )
         }
 
@@ -150,7 +187,12 @@ fun MessageItemView(
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
-                    .padding(vertical = 4.dp)
+                    .padding(
+                        start = if (isUser) 56.dp else 0.dp,
+                        end = if (isUser) 0.dp else 20.dp,
+                        top = 2.dp,
+                        bottom = 6.dp
+                    )
                     .fillMaxWidth()
             ) {
                 items(message.attachments) { att ->
@@ -162,26 +204,20 @@ fun MessageItemView(
                         )
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            modifier = Modifier.padding(2.dp)
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AttachFile,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = att.name,
-                                    fontSize = 11.sp,
-                                    maxLines = 1
-                                )
+                                Text(text = att.name, style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -196,22 +232,28 @@ fun MessageItemView(
                 .fillMaxWidth()
                 .padding(
                     start = if (isUser) 56.dp else 0.dp,
-                    end = if (isUser) 0.dp else 24.dp
+                    end = if (isUser) 0.dp else 20.dp
                 ),
             contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
         ) {
             Surface(
                 shape = RoundedCornerShape(
-                    topStart = 16.dp,
-                    topEnd = 16.dp,
-                    bottomStart = if (isUser) 16.dp else 4.dp,
-                    bottomEnd = if (isUser) 4.dp else 16.dp
+                    topStart = 18.dp,
+                    topEnd = 18.dp,
+                    bottomStart = if (isUser) 18.dp else 6.dp,
+                    bottomEnd = if (isUser) 6.dp else 18.dp
                 ),
                 color = when {
                     isAppError -> MaterialTheme.colorScheme.errorContainer
                     isUser -> MaterialTheme.colorScheme.primary
-                    else -> MaterialTheme.colorScheme.surfaceVariant
+                    else -> MaterialTheme.colorScheme.surfaceContainerLow
                 },
+                border = when {
+                    isAppError -> BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.4f))
+                    isUser -> null
+                    else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
+                },
+                tonalElevation = if (isUser || isAppError) 0.dp else 1.dp,
                 modifier = Modifier
                     .then(
                         if (!isUser || hasCodeBlock) {
@@ -219,6 +261,14 @@ fun MessageItemView(
                         } else {
                             Modifier.wrapContentSize(Alignment.CenterEnd)
                         }
+                    )
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 18.dp,
+                            topEnd = 18.dp,
+                            bottomStart = if (isUser) 18.dp else 6.dp,
+                            bottomEnd = if (isUser) 6.dp else 18.dp
+                        )
                     )
                     .combinedClickable(
                         onClick = {},
@@ -228,180 +278,190 @@ fun MessageItemView(
                 Column(
                     modifier = Modifier
                         .then(if (!isUser || hasCodeBlock) Modifier.fillMaxWidth() else Modifier.wrapContentSize())
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                if (isEditing) {
-                    OutlinedTextField(
-                        value = editInputText,
-                        onValueChange = { editInputText = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    if (isEditing) {
+                        OutlinedTextField(
+                            value = editInputText,
+                            onValueChange = { editInputText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+                            )
                         )
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                    ) {
-                        TextButton(onClick = { isEditing = false }) {
-                            Text("Cancel", fontSize = 12.sp)
-                        }
-                        Button(
-                            onClick = {
-                                isEditing = false
-                                onEdit(editInputText)
+                        Row(
+                            horizontalArrangement = Arrangement.End,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                        ) {
+                            TextButton(onClick = { isEditing = false }) {
+                                Text(
+                                    "Cancel",
+                                    color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+                                )
                             }
-                        ) {
-                            Text("Save & Resend", fontSize = 12.sp)
-                        }
-                    }
-                } else {
-                    RenderMarkdownContent(
-                        markdown = message.message,
-                        isUser = isUser,
-                        isError = isAppError,
-                        isStreaming = isStreaming
-                    )
-
-                    if (isAppError && onOpenSettings != null && (message.message.contains("API Key", ignoreCase = true) || message.message.contains("Settings", ignoreCase = true))) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Button(
-                            onClick = { onOpenSettings() },
-                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
-                        ) {
-                            Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Configure API Key", fontSize = 12.sp)
+                            Button(
+                                onClick = {
+                                    isEditing = false
+                                    onEdit(editInputText)
+                                },
+                                colors = if (isUser) {
+                                    ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        contentColor = MaterialTheme.colorScheme.primary
+                                    )
+                                } else {
+                                    ButtonDefaults.buttonColors()
+                                }
+                            ) {
+                                Text("Save & Resend")
+                            }
+                        }
+                    } else {
+                        RenderMarkdownContent(
+                            markdown = message.message,
+                            isUser = isUser,
+                            isError = isAppError,
+                            isStreaming = isStreaming
+                        )
+
+                        if (isAppError && onOpenSettings != null && (message.message.contains("API Key", ignoreCase = true) || message.message.contains("Settings", ignoreCase = true))) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Button(
+                                onClick = { onOpenSettings() },
+                                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                            ) {
+                                Icon(Icons.Default.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Configure API Key")
+                            }
                         }
                     }
                 }
             }
         }
-    }
 
-        // Action Toolbar (Copy, Reactions, Retry, Edit)
+        // Action Toolbar (Copy, Reactions, Retry, Edit, Delete) with full 48dp accessible touch targets
         if (!isStreaming) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier.padding(
-                    top = 4.dp,
-                    start = if (isUser) 56.dp else 4.dp,
-                    end = if (isUser) 4.dp else 24.dp
+                    top = 2.dp,
+                    start = if (isUser) 56.dp else 0.dp,
+                    end = if (isUser) 0.dp else 20.dp
                 )
             ) {
-            // Enhanced Copy Button with Visual Feedback
-            IconButton(
-                onClick = copyToClipboard,
-                modifier = Modifier
-                    .size(28.dp)
-                    .testTag("copy_response_button")
-            ) {
-                Icon(
-                    imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
-                    contentDescription = "Copy Response",
-                    tint = if (isCopied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(15.dp)
-                )
-            }
-
-            if (!isUser && !isAppError) {
-                // Thumbs up
                 IconButton(
-                    onClick = {
-                        val next = if (message.reaction == "thumbs-up") null else "thumbs-up"
-                        onReaction(next)
-                    },
-                    modifier = Modifier.size(28.dp)
+                    onClick = copyToClipboard,
+                    modifier = Modifier.testTag("copy_response_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Default.ThumbUp,
-                        contentDescription = "Like",
-                        tint = if (message.reaction == "thumbs-up") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(15.dp)
+                        imageVector = if (isCopied) Icons.Default.Check else Icons.Default.ContentCopy,
+                        contentDescription = "Copy Response",
+                        tint = if (isCopied) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp)
                     )
                 }
 
-                // Thumbs down
-                IconButton(
-                    onClick = {
-                        val next = if (message.reaction == "thumbs-down") null else "thumbs-down"
-                        onReaction(next)
-                    },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ThumbDown,
-                        contentDescription = "Dislike",
-                        tint = if (message.reaction == "thumbs-down") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                        modifier = Modifier.size(15.dp)
-                    )
+                if (!isUser && !isAppError) {
+                    IconButton(
+                        onClick = {
+                            val next = if (message.reaction == "thumbs-up") null else "thumbs-up"
+                            onReaction(next)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (message.reaction == "thumbs-up") Icons.Default.ThumbUp else Icons.Default.ThumbUpOffAlt,
+                            contentDescription = "Like",
+                            tint = if (message.reaction == "thumbs-up") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+
+                    IconButton(
+                        onClick = {
+                            val next = if (message.reaction == "thumbs-down") null else "thumbs-down"
+                            onReaction(next)
+                        }
+                    ) {
+                        Icon(
+                            imageVector = if (message.reaction == "thumbs-down") Icons.Default.ThumbDown else Icons.Default.ThumbDownOffAlt,
+                            contentDescription = "Dislike",
+                            tint = if (message.reaction == "thumbs-down") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+
+                    IconButton(onClick = onRetry) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = "Regenerate",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
 
-                // Retry
-                IconButton(
-                    onClick = onRetry,
-                    modifier = Modifier.size(28.dp)
-                ) {
+                if (isUser) {
+                    IconButton(
+                        onClick = {
+                            editInputText = message.message
+                            isEditing = true
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit Prompt",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+
+                IconButton(onClick = onDelete) {
                     Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = "Regenerate",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
+                        imageVector = Icons.Default.DeleteOutline,
+                        contentDescription = "Delete",
+                        tint = MaterialTheme.colorScheme.error.copy(alpha = 0.75f),
+                        modifier = Modifier.size(17.dp)
                     )
                 }
-            }
-
-            if (isUser) {
-                // Edit user message
-                IconButton(
-                    onClick = {
-                        editInputText = message.message
-                        isEditing = true
-                    },
-                    modifier = Modifier.size(28.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Prompt",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-
-            // Delete message
-            IconButton(
-                onClick = onDelete,
-                modifier = Modifier.size(28.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.DeleteOutline,
-                    contentDescription = "Delete",
-                    tint = MaterialTheme.colorScheme.error.copy(alpha = 0.8f),
-                    modifier = Modifier.size(15.dp)
-                )
             }
         }
-    }
 
-        // Quick suggestions chips
+        // Quick follow-up suggestion chips
         if (message.suggestions.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 4.dp)
+                    .padding(start = 2.dp, end = 20.dp)
             ) {
                 items(message.suggestions) { suggestion ->
                     SuggestionChip(
                         onClick = { onSuggestionClick(suggestion) },
-                        label = { Text(suggestion, fontSize = 11.sp) },
-                        shape = RoundedCornerShape(12.dp)
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        },
+                        label = {
+                            Text(
+                                text = suggestion,
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        },
+                        shape = RoundedCornerShape(14.dp)
                     )
                 }
             }
@@ -419,7 +479,7 @@ private fun RenderMarkdownContent(
     val textColor = when {
         isError -> MaterialTheme.colorScheme.onErrorContainer
         isUser -> MaterialTheme.colorScheme.onPrimary
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+        else -> MaterialTheme.colorScheme.onSurface
     }
 
     if (isStreaming && (markdown.isBlank() || markdown.trim() == "Thinking...")) {
@@ -429,11 +489,10 @@ private fun RenderMarkdownContent(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (markdown.contains("```")) {
-            // Code blocks are present: render Markdown sections and code blocks with syntax styling
             val segments = markdown.split("```")
             Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 segments.forEachIndexed { index, segment ->
                     if (index % 2 == 0) {
@@ -442,6 +501,7 @@ private fun RenderMarkdownContent(
                                 markdown = segment.trim(),
                                 textColor = textColor,
                                 fontSize = 14.sp,
+                                isOnPrimary = isUser,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -465,11 +525,11 @@ private fun RenderMarkdownContent(
                 }
             }
         } else {
-            // Render full markdown text including bold, lists, links, headers
             MarkdownText(
                 markdown = markdown,
                 textColor = textColor,
                 fontSize = 14.sp,
+                isOnPrimary = isUser,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -477,7 +537,7 @@ private fun RenderMarkdownContent(
         if (isStreaming) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 3.dp)
+                modifier = Modifier.padding(top = 4.dp)
             ) {
                 BlinkingCursor(color = MaterialTheme.colorScheme.primary)
             }
@@ -518,7 +578,7 @@ fun TypingDotsIndicator(color: Color = MaterialTheme.colorScheme.primary) {
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier.padding(horizontal = 2.dp, vertical = 6.dp)
     ) {
         Box(
@@ -542,7 +602,7 @@ fun TypingDotsIndicator(color: Color = MaterialTheme.colorScheme.primary) {
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Thinking...",
-            fontSize = 13.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = color.copy(alpha = 0.85f),
             fontStyle = FontStyle.Italic
         )
@@ -570,8 +630,6 @@ fun BlinkingCursor(color: Color = MaterialTheme.colorScheme.primary) {
     )
 }
 
-
-
 @Composable
 private fun MessageImageThumbnail(
     attachment: Attachment,
@@ -580,10 +638,11 @@ private fun MessageImageThumbnail(
     val imageBitmap = rememberAttachmentBitmap(attachment, targetSizePx = 300)
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
         modifier = Modifier
-            .size(90.dp, 70.dp)
+            .size(96.dp, 74.dp)
             .clickable { onClick() }
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -599,7 +658,7 @@ private fun MessageImageThumbnail(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Image,
@@ -612,4 +671,3 @@ private fun MessageImageThumbnail(
         }
     }
 }
-

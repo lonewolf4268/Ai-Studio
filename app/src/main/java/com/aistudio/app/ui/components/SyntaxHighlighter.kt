@@ -2,6 +2,7 @@ package com.aistudio.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.app.ui.theme.JetBrainsMonoFontFamily
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -714,73 +717,77 @@ fun CodeBlockView(
                 ) {
                     // Language badge
                     Surface(
-                        shape = RoundedCornerShape(4.dp),
-                        color = Color(0xFF32323E)
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xFF282E42)
                     ) {
                         Text(
                             text = displayLang,
-                            color = Color(0xFF9CDCFE),
+                            color = Color(0xFF7DD3FC),
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
 
                     if (linesCount > 1) {
                         Text(
                             text = "$linesCount lines",
-                            color = Color(0xFF8B949E),
+                            color = Color(0xFF94A3B8),
                             fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = JetBrainsMonoFontFamily
                         )
                     }
                 }
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (horizontalScrollState.value > 0) {
-                        TextButton(
-                            onClick = {
-                                coroutineScope.launch {
-                                    horizontalScrollState.animateScrollTo(0)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clickable {
+                                    coroutineScope.launch {
+                                        horizontalScrollState.animateScrollTo(0)
+                                    }
                                 }
-                            },
-                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                            modifier = Modifier.height(28.dp)
+                                .padding(horizontal = 6.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 text = "◀ Start",
-                                color = Color(0xFF9CDCFE),
+                                color = Color(0xFF7DD3FC),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium
                             )
                         }
                     }
 
-                    // Copy button
-                    TextButton(
-                        onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("Code", cleanedCode))
-                            isCodeCopied = true
-                            Toast.makeText(context, "Code copied to clipboard", Toast.LENGTH_SHORT).show()
-                        },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                        modifier = Modifier.height(28.dp)
+                    // Copy button with accessible minimum touch target
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clickable {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Code", cleanedCode))
+                                isCodeCopied = true
+                                Toast.makeText(context, "Code copied to clipboard", Toast.LENGTH_SHORT).show()
+                            }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = if (isCodeCopied) Icons.Default.Check else Icons.Default.ContentCopy,
                             contentDescription = "Copy code",
-                            tint = if (isCodeCopied) Color(0xFF81C784) else Color(0xFFC9D1D9),
-                            modifier = Modifier.size(13.dp)
+                            tint = if (isCodeCopied) Color(0xFF4ADE80) else Color(0xFFCBD5E1),
+                            modifier = Modifier.size(14.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
+                        Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = if (isCodeCopied) "Copied" else "Copy",
-                            color = if (isCodeCopied) Color(0xFF81C784) else Color(0xFFC9D1D9),
+                            color = if (isCodeCopied) Color(0xFF4ADE80) else Color(0xFFCBD5E1),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -808,7 +815,7 @@ fun CodeBlockView(
                             text = lineNumbersText,
                             color = SyntaxTheme.LineNumber,
                             fontSize = 12.sp,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = JetBrainsMonoFontFamily,
                             lineHeight = 18.sp,
                             textAlign = TextAlign.End
                         )
@@ -832,7 +839,7 @@ fun CodeBlockView(
                     Text(
                         text = highlightedCode,
                         fontSize = 12.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = JetBrainsMonoFontFamily,
                         lineHeight = 18.sp,
                         softWrap = false
                     )

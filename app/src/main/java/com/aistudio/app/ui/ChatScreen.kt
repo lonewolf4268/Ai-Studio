@@ -12,21 +12,38 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.launch
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -314,41 +331,161 @@ fun ChatScreen(
                     .background(MaterialTheme.colorScheme.background)
             ) {
                 if (uiState.messages.isEmpty() && !uiState.isStreaming) {
-                    // Welcome / Empty State
+                    // Studio Welcome / Empty State with atmospheric glow & interactive quick-start cards
+                    val glowPrimary = MaterialTheme.colorScheme.primary
+                    val glowSecondary = MaterialTheme.colorScheme.secondary
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(24.dp),
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 24.dp, vertical = 28.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            tonalElevation = 4.dp,
-                            shadowElevation = 6.dp,
-                            modifier = Modifier.padding(bottom = 16.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .padding(bottom = 18.dp)
+                                .drawBehind {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                glowPrimary.copy(alpha = 0.24f),
+                                                glowSecondary.copy(alpha = 0.12f),
+                                                Color.Transparent
+                                            )
+                                        ),
+                                        radius = size.maxDimension * 0.85f
+                                    )
+                                }
                         ) {
-                            Image(
-                                painter = painterResource(id = R.drawable.app_launcher_icon),
-                                contentDescription = "AI Studio app icon",
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(120.dp)
-                                    .clip(RoundedCornerShape(28.dp))
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(28.dp),
+                                tonalElevation = 4.dp,
+                                shadowElevation = 10.dp,
+                                border = BorderStroke(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+                                )
+                            ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.app_launcher_icon),
+                                    contentDescription = "AI Studio app icon",
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .size(104.dp)
+                                        .clip(RoundedCornerShape(28.dp))
+                                )
+                            }
                         }
+
                         Text(
                             text = "Welcome to AI Studio",
-                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onBackground
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = "Take a photo, attach an image, or start chatting with Gemini AI using vision reasoning.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onBackground,
                             textAlign = TextAlign.Center
                         )
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Text(
+                            text = "Multimodal reasoning, code synthesis, and instant visual analysis.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.widthIn(max = 360.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Active Model & Persona Pill
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(20.dp))
+                                .minimumInteractiveComponentSize()
+                                .clickable { isSettingsOpen = true }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = "${uiState.modelName} • $activePersonaName",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        // Interactive Quick-Start Cards
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.widthIn(max = 460.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                WelcomeQuickCard(
+                                    icon = Icons.Default.Code,
+                                    title = "Write & Explain Code",
+                                    subtitle = "Architecture, snippets & debug",
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        viewModel.sendMessage("Write a clean Kotlin coroutine example with structured error handling and explain how it works.")
+                                    }
+                                )
+                                WelcomeQuickCard(
+                                    icon = Icons.Default.ImageSearch,
+                                    title = "Analyze an Image",
+                                    subtitle = "OCR, diagrams & visual Q&A",
+                                    accentColor = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        imagePickerLauncher.launch("image/*")
+                                    }
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                WelcomeQuickCard(
+                                    icon = Icons.Default.Lightbulb,
+                                    title = "Brainstorm Ideas",
+                                    subtitle = "Product plans & outlines",
+                                    accentColor = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        viewModel.sendMessage("Help me outline a step-by-step product plan and key features for a modern mobile app.")
+                                    }
+                                )
+                                WelcomeQuickCard(
+                                    icon = Icons.Default.AutoAwesome,
+                                    title = "Prompt Templates",
+                                    subtitle = "Reuse curated workflows",
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        isTemplatesOpen = true
+                                    }
+                                )
+                            }
+                        }
                     }
                 } else {
                     LazyColumn(
@@ -414,6 +551,8 @@ fun ChatScreen(
 
                 AnimatedVisibility(
                     visible = showScrollButton,
+                    enter = fadeIn() + scaleIn(),
+                    exit = fadeOut() + scaleOut(),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(16.dp)
@@ -425,8 +564,10 @@ fun ChatScreen(
                                 if (total > 0) listState.animateScrollToItem(total - 1)
                             }
                         },
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         shape = CircleShape,
+                        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 4.dp),
                         modifier = Modifier.testTag("scroll_to_bottom_button")
                     ) {
                         Icon(Icons.Default.ArrowDownward, contentDescription = "Scroll to Bottom")
@@ -475,5 +616,57 @@ fun ChatScreen(
             },
             onDismiss = { isTemplatesOpen = false }
         )
+    }
+}
+
+@Composable
+private fun WelcomeQuickCard(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+        tonalElevation = 1.dp,
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = accentColor.copy(alpha = 0.14f),
+                modifier = Modifier.size(34.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

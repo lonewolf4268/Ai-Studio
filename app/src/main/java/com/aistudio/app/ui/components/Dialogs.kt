@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Base64
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -174,17 +176,21 @@ fun ServerSettingsDialog(
 
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
-                            value = models.find { it.first == selectedModel }?.let { "${it.first} (${it.second})" } ?: selectedModel,
+                            value = models.find { it.first == selectedModel }?.let { "${it.first} • ${it.second}" } ?: selectedModel,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Model Architecture") },
                             trailingIcon = {
-                                IconButton(onClick = { isModelMenuOpen = true }) {
-                                    Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Model")
-                                }
+                                Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Model")
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { isModelMenuOpen = true }
                         )
                         DropdownMenu(
                             expanded = isModelMenuOpen,
@@ -199,6 +205,9 @@ fun ServerSettingsDialog(
                                             Text(mDesc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     },
+                                    trailingIcon = if (selectedModel == mId) {
+                                        { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                                    } else null,
                                     onClick = {
                                         selectedModel = mId
                                         isModelMenuOpen = false
@@ -303,7 +312,7 @@ fun EditSessionDialog(
                     shape = RoundedCornerShape(8.dp)
                 )
 
-                // Category Dropdown
+                // Category Dropdown (tappable anywhere on field)
                 Box(modifier = Modifier.fillMaxWidth()) {
                     OutlinedTextField(
                         value = selectedCategory,
@@ -311,12 +320,16 @@ fun EditSessionDialog(
                         readOnly = true,
                         label = { Text("Category") },
                         trailingIcon = {
-                            IconButton(onClick = { isCategoryMenuOpen = true }) {
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Category")
-                            }
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = "Select Category")
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { isCategoryMenuOpen = true }
                     )
                     DropdownMenu(
                         expanded = isCategoryMenuOpen,
@@ -325,6 +338,9 @@ fun EditSessionDialog(
                         categories.forEach { cat ->
                             DropdownMenuItem(
                                 text = { Text(cat) },
+                                trailingIcon = if (selectedCategory == cat) {
+                                    { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
+                                } else null,
                                 onClick = {
                                     selectedCategory = cat
                                     isCategoryMenuOpen = false
@@ -448,13 +464,15 @@ fun PromptTemplatesDialog(
                     }
                 }
 
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(templates) { template ->
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
                                 .clickable {
                                     onSelectTemplate(template.prompt)
                                     onDismiss()
@@ -462,15 +480,24 @@ fun PromptTemplatesDialog(
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(10.dp)
+                                modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
                             ) {
-                                Icon(Icons.Default.Bolt, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    Icons.Default.Bolt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(template.title, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                                     Text(
-                                        template.prompt,
-                                        fontSize = 11.sp,
+                                        text = template.title,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = template.prompt,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 2
                                     )
@@ -478,10 +505,14 @@ fun PromptTemplatesDialog(
                                 IconButton(
                                     onClick = {
                                         onSaveTemplates(templates.filter { it.id != template.id })
-                                    },
-                                    modifier = Modifier.size(24.dp)
+                                    }
                                 ) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "Delete", modifier = Modifier.size(16.dp))
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = "Delete template",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
