@@ -1,5 +1,6 @@
 *.iml
 .gradle
+*.hprof
 /local.properties
 /.idea/caches
 /.idea/libraries
@@ -28,8 +29,8 @@ dist
 
 # Duplicate root Android Studio wrapper; the versioned native project lives in /android.
 /build.gradle
-/gradle.properties
 /gradle/
 /gradlew
 /gradlew.bat
 /settings.gradle
+
