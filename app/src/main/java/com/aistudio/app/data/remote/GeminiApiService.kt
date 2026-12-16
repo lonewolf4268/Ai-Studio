@@ -5,6 +5,8 @@ import android.graphics.BitmapFactory
 import android.util.Base64
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatMessage
+import com.aistudio.app.data.model.DefaultGeminiModels
+import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.data.model.MessageSender
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -390,5 +392,99 @@ class GeminiApiService(
             }
         } catch (_: Exception) {}
         return@withContext emptyList()
+    }
+
+    /**
+     * Fetches generateContent-capable chat models available for the active API key.
+     */
+    suspend fun fetchAvailableModels(): List<GeminiModelOption> = withContext(Dispatchers.IO) {
+        val apiKey = getApiKey().trim()
+        if (apiKey.isBlank()) return@withContext DefaultGeminiModels.chatModels
+
+        val endpointUrl = "https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey"
+        var conn: HttpURLConnection? = null
+        try {
+            conn = (URL(endpointUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 15000
+                readTimeout = 15000
+            }
+
+            if (conn.responseCode !in 200..299) {
+                return@withContext DefaultGeminiModels.chatModels
+            }
+
+            val resp = BufferedReader(InputStreamReader(conn.inputStream, "UTF-8")).use { it.readText() }
+            val json = JSONObject(resp)
+            val modelsArr = json.optJSONArray("models") ?: return@withContext DefaultGeminiModels.chatModels
+
+            val knownById = DefaultGeminiModels.chatModels.associateBy { it.id }
+            val discovered = mutableListOf<GeminiModelOption>()
+
+            for (i in 0 until modelsArr.length()) {
+                val m = modelsArr.optJSONObject(i) ?: continue
+                val methods = m.optJSONArray("supportedGenerationMethods") ?: continue
+                var supportsGenerate = false
+                for (j in 0 until methods.length()) {
+                    if (methods.optString(j) == "generateContent") {
+                        supportsGenerate = true
+                        break
+                    }
+                }
+                if (!supportsGenerate) continue
+
+                val id = m.optString("name", "").removePrefix("models/").trim()
+                if (id.isBlank()) continue
+
+                // Skip non-chat specialized modalities (TTS, music, image-gen, robotics, transcribe, computer-use)
+                val lower = id.lowercase()
+                if (lower.contains("-tts") ||
+                    lower.contains("-image") ||
+                    lower.contains("nano-banana") ||
+                    lower.startsWith("lyria-") ||
+                    lower.contains("transcribe") ||
+                    lower.contains("robotics") ||
+                    lower.contains("computer-use") ||
+                    lower.startsWith("antigravity-")
+                ) {
+                    continue
+                }
+
+                val known = knownById[id]
+                val displayName = known?.displayName ?: m.optString("displayName", id).ifBlank { id }
+                val rawDesc = m.optString("description", "").trim()
+                val description = known?.description ?: rawDesc.ifBlank { "Gemini API model" }
+                val category = known?.category ?: when {
+                    lower.startsWith("gemini-4") -> "Gemini 4"
+                    lower.startsWith("gemini-3") -> "Gemini 3.x"
+                    lower.startsWith("gemini-2.5") || lower.endsWith("-latest") -> "Gemini 2.5"
+                    else -> "Omni & Gemma"
+                }
+
+                discovered.add(
+                    GeminiModelOption(
+                        id = id,
+                        displayName = displayName,
+                        description = description,
+                        category = category
+                    )
+                )
+            }
+
+            if (discovered.isEmpty()) return@withContext DefaultGeminiModels.chatModels
+
+            // Preserve curated ordering first, followed by any newly discovered models
+            val curatedOrder = DefaultGeminiModels.chatModels.mapIndexed { idx, opt -> opt.id to idx }.toMap()
+            return@withContext discovered.sortedWith(
+                compareBy<GeminiModelOption> { curatedOrder[it.id] ?: Int.MAX_VALUE }
+                    .thenBy { it.displayName }
+            )
+        } catch (_: Exception) {
+            return@withContext DefaultGeminiModels.chatModels
+        } finally {
+            try {
+                conn?.disconnect()
+            } catch (_: Exception) {}
+        }
     }
 }

@@ -7,6 +7,8 @@ import com.aistudio.app.data.local.PreferencesManager
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatMessage
 import com.aistudio.app.data.model.ChatSession
+import com.aistudio.app.data.model.DefaultGeminiModels
+import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.data.model.MessageSender
 import com.aistudio.app.data.model.PromptTemplate
 import com.aistudio.app.data.repository.ChatRepository
@@ -31,6 +33,8 @@ data class ChatUiState(
     val templates: List<PromptTemplate> = emptyList(),
     val apiKey: String = "",
     val modelName: String = "gemini-2.5-flash",
+    val availableModels: List<GeminiModelOption> = DefaultGeminiModels.chatModels,
+    val isRefreshingModels: Boolean = false,
     val systemInstruction: String = "",
     val stagedAttachments: List<Attachment> = emptyList()
 )
@@ -76,6 +80,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     observeMessagesForSession(validActiveId)
                 }
             }
+        }
+
+        if (preferencesManager.apiKey.isNotBlank()) {
+            refreshAvailableModels()
         }
     }
 
@@ -453,11 +461,28 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun updateApiKey(key: String) {
         preferencesManager.apiKey = key
         _uiState.update { it.copy(apiKey = key) }
+        if (key.isNotBlank()) {
+            refreshAvailableModels()
+        }
     }
 
     fun updateModel(model: String) {
         preferencesManager.modelName = model
         _uiState.update { it.copy(modelName = model) }
+    }
+
+    fun refreshAvailableModels() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshingModels = true) }
+            try {
+                val models = repository.fetchAvailableModels()
+                if (models.isNotEmpty()) {
+                    _uiState.update { it.copy(availableModels = models) }
+                }
+            } finally {
+                _uiState.update { it.copy(isRefreshingModels = false) }
+            }
+        }
     }
 
     fun updateSystemInstruction(instruction: String) {

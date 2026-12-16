@@ -8,6 +8,7 @@ import com.aistudio.app.data.local.SessionEntity
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatMessage
 import com.aistudio.app.data.model.ChatSession
+import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.data.model.MessageSender
 import com.aistudio.app.data.remote.GeminiApiService
 import kotlinx.coroutines.Dispatchers
@@ -138,6 +139,10 @@ class ChatRepository(
 
     suspend fun generateFollowUpSuggestions(history: List<ChatMessage>): List<String> {
         return geminiApiService.generateSuggestions(history)
+    }
+
+    suspend fun fetchAvailableModels(): List<GeminiModelOption> {
+        return geminiApiService.fetchAvailableModels()
     }
 
     suspend fun exportTranscript(sessionId: String, format: String): String = withContext(Dispatchers.IO) {

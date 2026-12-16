@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatSession
+import com.aistudio.app.data.model.DefaultGeminiModels
+import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.data.model.PromptTemplate
 
 data class PersonaPreset(
@@ -58,6 +60,7 @@ fun ServerSettingsDialog(
     currentApiKey: String,
     currentModel: String,
     currentInstruction: String,
+    availableModels: List<GeminiModelOption> = DefaultGeminiModels.chatModels,
     onDismiss: () -> Unit,
     onSave: (apiKey: String, model: String, instruction: String) -> Unit
 ) {
@@ -66,13 +69,6 @@ fun ServerSettingsDialog(
     var selectedModel by remember { mutableStateOf(currentModel) }
     var instructionInput by remember { mutableStateOf(currentInstruction) }
     var isModelMenuOpen by remember { mutableStateOf(false) }
-
-    val models = listOf(
-        Pair("gemini-2.5-flash", "Recommended • Fast & Multimodal"),
-        Pair("gemini-3.5-flash", "Next-Gen • Intelligent & Fast"),
-        Pair("gemini-3.1-pro-preview", "Advanced Reasoning & Coding"),
-        Pair("gemini-flash-latest", "Always Latest Flash Model")
-    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -176,7 +172,7 @@ fun ServerSettingsDialog(
 
                     Box(modifier = Modifier.fillMaxWidth()) {
                         OutlinedTextField(
-                            value = models.find { it.first == selectedModel }?.let { "${it.first} • ${it.second}" } ?: selectedModel,
+                            value = availableModels.find { it.id == selectedModel }?.let { "${it.displayName} (${it.id})" } ?: selectedModel,
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Model Architecture") },
@@ -195,21 +191,23 @@ fun ServerSettingsDialog(
                         DropdownMenu(
                             expanded = isModelMenuOpen,
                             onDismissRequest = { isModelMenuOpen = false },
-                            modifier = Modifier.fillMaxWidth(0.85f)
+                            modifier = Modifier
+                                .fillMaxWidth(0.85f)
+                                .heightIn(max = 320.dp)
                         ) {
-                            models.forEach { (mId, mDesc) ->
+                            availableModels.forEach { model ->
                                 DropdownMenuItem(
                                     text = {
                                         Column {
-                                            Text(mId, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                                            Text(mDesc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            Text(model.displayName, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                            Text("${model.id} • ${model.description}", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         }
                                     },
-                                    trailingIcon = if (selectedModel == mId) {
+                                    trailingIcon = if (selectedModel == model.id) {
                                         { Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
                                     } else null,
                                     onClick = {
-                                        selectedModel = mId
+                                        selectedModel = model.id
                                         isModelMenuOpen = false
                                     }
                                 )

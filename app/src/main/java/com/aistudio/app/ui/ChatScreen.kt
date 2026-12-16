@@ -312,6 +312,11 @@ fun ChatScreen(
                     onTakePhoto = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
                     onVoiceInputClick = startVoiceInput,
                     onOpenTemplates = { isTemplatesOpen = true },
+                    selectedModel = uiState.modelName,
+                    availableModels = uiState.availableModels,
+                    isRefreshingModels = uiState.isRefreshingModels,
+                    onSelectModel = { viewModel.updateModel(it) },
+                    onRefreshModels = { viewModel.refreshAvailableModels() },
                     onSend = {
                         val text = inputText
                         inputText = ""
@@ -583,6 +588,7 @@ fun ChatScreen(
             currentApiKey = uiState.apiKey,
             currentModel = uiState.modelName,
             currentInstruction = uiState.systemInstruction,
+            availableModels = uiState.availableModels,
             onDismiss = { isSettingsOpen = false },
             onSave = { apiKey, model, instruction ->
                 viewModel.updateApiKey(apiKey)
