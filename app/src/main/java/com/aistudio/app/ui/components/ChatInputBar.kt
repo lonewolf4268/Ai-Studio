@@ -26,7 +26,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.aistudio.app.data.model.AiProviderType
 import com.aistudio.app.data.model.Attachment
+import com.aistudio.app.data.model.CustomAiProvider
 import com.aistudio.app.data.model.DefaultGeminiModels
 import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.ui.theme.JetBrainsMonoFontFamily
@@ -44,8 +46,14 @@ fun ChatInputBar(
     onOpenTemplates: (() -> Unit)? = null,
     selectedModel: String = "gemini-2.5-flash",
     availableModels: List<GeminiModelOption> = DefaultGeminiModels.chatModels,
+    customProviders: List<CustomAiProvider> = emptyList(),
+    activeCustomProviderId: String? = null,
     isRefreshingModels: Boolean = false,
     onSelectModel: (String) -> Unit = {},
+    onSelectCustomProvider: (String) -> Unit = {},
+    onSaveCustomProvider: (CustomAiProvider) -> Unit = {},
+    onDeleteCustomProvider: (String) -> Unit = {},
+    onFetchCustomModels: suspend (String, String, AiProviderType) -> Result<List<String>> = { _, _, _ -> Result.success(emptyList()) },
     onRefreshModels: () -> Unit = {},
     onSend: () -> Unit,
     onStopStreaming: () -> Unit,
@@ -56,6 +64,12 @@ fun ChatInputBar(
     var previewAttachment by remember { mutableStateOf<Attachment?>(null) }
     var showAttachmentMenu by remember { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
+    var showCustomProviderEditor by remember { mutableStateOf(false) }
+    var editingCustomProvider by remember { mutableStateOf<CustomAiProvider?>(null) }
+
+    val activeCustomProvider = remember(activeCustomProviderId, customProviders) {
+        customProviders.find { it.id == activeCustomProviderId }
+    }
 
     previewAttachment?.let { att ->
         ImagePreviewDialog(
@@ -260,6 +274,7 @@ fun ChatInputBar(
                                     text = when {
                                         isListening -> "Listening..."
                                         stagedAttachments.isNotEmpty() -> "Ask about your image..."
+                                        activeCustomProvider != null -> "Message ${activeCustomProvider.name}..."
                                         else -> "Message Gemini..."
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
@@ -341,10 +356,22 @@ fun ChatInputBar(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
+                        color = if (activeCustomProvider != null) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f)
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            if (activeCustomProvider != null) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+                            }
+                        ),
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
+                            .widthIn(max = 240.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .clickable { showModelPicker = true }
                             .testTag("quick_model_selector")
@@ -355,13 +382,13 @@ fun ChatInputBar(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Default.AutoAwesome,
+                                imageVector = if (activeCustomProvider != null) Icons.Default.Dns else Icons.Default.AutoAwesome,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = currentModelOption?.displayName ?: selectedModel,
+                                text = activeCustomProvider?.name ?: currentModelOption?.displayName ?: selectedModel,
                                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
@@ -376,12 +403,21 @@ fun ChatInputBar(
                         }
                     }
 
-                    if (currentModelOption != null) {
+                    val rightSubtitle = if (activeCustomProvider != null) {
+                        "${activeCustomProvider.modelId} • Custom"
+                    } else {
+                        currentModelOption?.category
+                    }
+                    if (!rightSubtitle.isNullOrBlank()) {
                         Text(
-                            text = currentModelOption.category,
+                            text = rightSubtitle,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                            modifier = Modifier.padding(end = 4.dp)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 8.dp, end = 4.dp)
+                                .widthIn(max = 160.dp)
                         )
                     }
                 }
@@ -394,13 +430,51 @@ fun ChatInputBar(
         ModelPickerBottomSheet(
             selectedModel = selectedModel,
             availableModels = availableModels,
+            customProviders = customProviders,
+            activeCustomProviderId = activeCustomProviderId,
             isRefreshing = isRefreshingModels,
             onSelectModel = { modelId ->
                 onSelectModel(modelId)
                 showModelPicker = false
             },
+            onSelectCustomProvider = { providerId ->
+                onSelectCustomProvider(providerId)
+                showModelPicker = false
+            },
+            onAddCustomProvider = {
+                editingCustomProvider = null
+                showCustomProviderEditor = true
+            },
+            onEditCustomProvider = { provider ->
+                editingCustomProvider = provider
+                showCustomProviderEditor = true
+            },
             onRefreshModels = onRefreshModels,
             onDismiss = { showModelPicker = false }
+        )
+    }
+
+    if (showCustomProviderEditor) {
+        CustomProviderDialog(
+            existingProvider = editingCustomProvider,
+            onFetchModels = onFetchCustomModels,
+            onSave = { provider ->
+                onSaveCustomProvider(provider)
+                showCustomProviderEditor = false
+                editingCustomProvider = null
+                showModelPicker = false
+            },
+            onDelete = editingCustomProvider?.let { existing ->
+                {
+                    onDeleteCustomProvider(existing.id)
+                    showCustomProviderEditor = false
+                    editingCustomProvider = null
+                }
+            },
+            onDismiss = {
+                showCustomProviderEditor = false
+                editingCustomProvider = null
+            }
         )
     }
 
@@ -686,27 +760,57 @@ private fun ImageThumbnailItem(
 private fun ModelPickerBottomSheet(
     selectedModel: String,
     availableModels: List<GeminiModelOption>,
+    customProviders: List<CustomAiProvider>,
+    activeCustomProviderId: String?,
     isRefreshing: Boolean,
     onSelectModel: (String) -> Unit,
+    onSelectCustomProvider: (String) -> Unit,
+    onAddCustomProvider: () -> Unit,
+    onEditCustomProvider: (CustomAiProvider) -> Unit,
     onRefreshModels: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
-    val categories = remember(availableModels) {
-        listOf("All") + availableModels.map { it.category }.distinct()
+    val categories = remember(availableModels, customProviders) {
+        buildList {
+            add("All")
+            if (customProviders.isNotEmpty()) {
+                add("Custom AI")
+            }
+            addAll(availableModels.map { it.category }.distinct())
+        }
+    }
+
+    val filteredCustomProviders = remember(customProviders, searchQuery, selectedCategory) {
+        if (selectedCategory != "All" && selectedCategory != "Custom AI") {
+            emptyList()
+        } else {
+            val q = searchQuery.trim()
+            customProviders.filter { p ->
+                q.isBlank() ||
+                    p.name.contains(q, ignoreCase = true) ||
+                    p.modelId.contains(q, ignoreCase = true) ||
+                    p.baseUrl.contains(q, ignoreCase = true) ||
+                    p.providerType.label.contains(q, ignoreCase = true)
+            }
+        }
     }
 
     val filteredModels = remember(availableModels, searchQuery, selectedCategory) {
-        availableModels.filter { model ->
-            val matchesCat = selectedCategory == "All" || model.category == selectedCategory
-            val q = searchQuery.trim()
-            val matchesQuery = q.isBlank() ||
-                model.displayName.contains(q, ignoreCase = true) ||
-                model.id.contains(q, ignoreCase = true) ||
-                model.description.contains(q, ignoreCase = true)
-            matchesCat && matchesQuery
+        if (selectedCategory == "Custom AI") {
+            emptyList()
+        } else {
+            availableModels.filter { model ->
+                val matchesCat = selectedCategory == "All" || model.category == selectedCategory
+                val q = searchQuery.trim()
+                val matchesQuery = q.isBlank() ||
+                    model.displayName.contains(q, ignoreCase = true) ||
+                    model.id.contains(q, ignoreCase = true) ||
+                    model.description.contains(q, ignoreCase = true)
+                matchesCat && matchesQuery
+            }
         }
     }
 
@@ -727,34 +831,60 @@ private fun ModelPickerBottomSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Select AI Model",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "${availableModels.size} chat models available",
+                        text = if (customProviders.isEmpty()) {
+                            "${availableModels.size} Gemini models available"
+                        } else {
+                            "${availableModels.size} Gemini • ${customProviders.size} Custom AI"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
-                IconButton(
-                    onClick = onRefreshModels,
-                    enabled = !isRefreshing
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    if (isRefreshing) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
+                    FilledTonalButton(
+                        onClick = onAddCustomProvider,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("add_custom_ai_button")
+                    ) {
                         Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = "Refresh models from API",
-                            tint = MaterialTheme.colorScheme.primary
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
                         )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Custom AI", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+
+                    IconButton(
+                        onClick = onRefreshModels,
+                        enabled = !isRefreshing
+                    ) {
+                        if (isRefreshing) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = "Refresh models from API",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
             }
@@ -764,7 +894,7 @@ private fun ModelPickerBottomSheet(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search models (e.g. Gemini 4, Flash, Pro)...", style = MaterialTheme.typography.bodySmall) },
+                placeholder = { Text("Search Gemini or custom models...", style = MaterialTheme.typography.bodySmall) },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -820,8 +950,118 @@ private fun ModelPickerBottomSheet(
                     .fillMaxWidth()
                     .heightIn(max = 360.dp)
             ) {
+                if (filteredCustomProviders.isNotEmpty()) {
+                    item(key = "custom_section_header") {
+                        Text(
+                            text = "Custom AI Endpoints",
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 2.dp)
+                        )
+                    }
+
+                    items(filteredCustomProviders, key = { "custom_${it.id}" }) { provider ->
+                        val isSelected = provider.id == activeCustomProviderId
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            },
+                            border = BorderStroke(
+                                1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onSelectCustomProvider(provider.id) }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Text(
+                                            text = provider.name,
+                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(6.dp),
+                                            color = MaterialTheme.colorScheme.secondaryContainer
+                                        ) {
+                                            Text(
+                                                text = provider.providerType.label,
+                                                fontSize = 10.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = provider.modelId,
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 11.sp,
+                                        color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = provider.baseUrl,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                IconButton(onClick = { onEditCustomProvider(provider) }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Edit ${provider.name}",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = "Selected",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .padding(end = 8.dp)
+                                            .size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (filteredModels.isNotEmpty()) {
+                        item(key = "gemini_section_header") {
+                            Text(
+                                text = "Google Gemini Models",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp, top = 6.dp, bottom = 2.dp)
+                            )
+                        }
+                    }
+                }
+
                 items(filteredModels, key = { it.id }) { model ->
-                    val isSelected = model.id == selectedModel
+                    val isSelected = activeCustomProviderId == null && model.id == selectedModel
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isSelected) {

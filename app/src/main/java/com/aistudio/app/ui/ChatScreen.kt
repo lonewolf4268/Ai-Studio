@@ -263,6 +263,10 @@ fun ChatScreen(
         matched?.name ?: if (sys.isNotBlank()) "Custom" else "General AI"
     }
 
+    val activeCustomProvider = remember(uiState.activeCustomProviderId, uiState.customProviders) {
+        uiState.customProviders.find { it.id == uiState.activeCustomProviderId }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -314,8 +318,16 @@ fun ChatScreen(
                     onOpenTemplates = { isTemplatesOpen = true },
                     selectedModel = uiState.modelName,
                     availableModels = uiState.availableModels,
+                    customProviders = uiState.customProviders,
+                    activeCustomProviderId = uiState.activeCustomProviderId,
                     isRefreshingModels = uiState.isRefreshingModels,
                     onSelectModel = { viewModel.updateModel(it) },
+                    onSelectCustomProvider = { viewModel.selectCustomProvider(it) },
+                    onSaveCustomProvider = { viewModel.saveCustomProvider(it, activate = true) },
+                    onDeleteCustomProvider = { viewModel.deleteCustomProvider(it) },
+                    onFetchCustomModels = { url, key, type ->
+                        viewModel.fetchCustomProviderModels(url, key, type)
+                    },
                     onRefreshModels = { viewModel.refreshAvailableModels() },
                     onSend = {
                         val text = inputText
@@ -426,7 +438,11 @@ fun ChatScreen(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "${uiState.modelName} • $activePersonaName",
+                                    text = if (activeCustomProvider != null) {
+                                        "${activeCustomProvider.name} (${activeCustomProvider.modelId}) • $activePersonaName"
+                                    } else {
+                                        "${uiState.modelName} • $activePersonaName"
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -589,10 +605,22 @@ fun ChatScreen(
             currentModel = uiState.modelName,
             currentInstruction = uiState.systemInstruction,
             availableModels = uiState.availableModels,
+            customProviders = uiState.customProviders,
+            activeCustomProviderId = uiState.activeCustomProviderId,
+            onSelectCustomProvider = { viewModel.selectCustomProvider(it) },
+            onSaveCustomProvider = { viewModel.saveCustomProvider(it, activate = true) },
+            onDeleteCustomProvider = { viewModel.deleteCustomProvider(it) },
+            onFetchCustomModels = { url, key, type ->
+                viewModel.fetchCustomProviderModels(url, key, type)
+            },
             onDismiss = { isSettingsOpen = false },
             onSave = { apiKey, model, instruction ->
-                viewModel.updateApiKey(apiKey)
-                viewModel.updateModel(model)
+                if (apiKey != uiState.apiKey) {
+                    viewModel.updateApiKey(apiKey)
+                }
+                if (model != uiState.modelName) {
+                    viewModel.updateModel(model)
+                }
                 viewModel.updateSystemInstruction(instruction)
             }
         )

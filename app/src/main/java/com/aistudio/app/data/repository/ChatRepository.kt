@@ -5,11 +5,14 @@ import com.aistudio.app.data.local.AppDatabase
 import com.aistudio.app.data.local.MessageEntity
 import com.aistudio.app.data.local.PreferencesManager
 import com.aistudio.app.data.local.SessionEntity
+import com.aistudio.app.data.model.AiProviderType
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatMessage
 import com.aistudio.app.data.model.ChatSession
+import com.aistudio.app.data.model.CustomAiProvider
 import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.data.model.MessageSender
+import com.aistudio.app.data.remote.CustomAiService
 import com.aistudio.app.data.remote.GeminiApiService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -33,6 +36,15 @@ class ChatRepository(
         getModelName = { preferencesManager.modelName },
         getSystemInstruction = { preferencesManager.systemInstruction }
     )
+
+    private val customAiService = CustomAiService(
+        getSystemInstruction = { preferencesManager.systemInstruction }
+    )
+
+    private fun activeCustomProvider(): CustomAiProvider? {
+        val activeId = preferencesManager.activeCustomProviderId ?: return null
+        return preferencesManager.getCustomProviders().find { it.id == activeId }
+    }
 
     fun getAllSessions(): Flow<List<ChatSession>> {
         return chatDao.getAllSessionsFlow().map { list ->
@@ -134,15 +146,33 @@ class ChatRepository(
         attachments: List<Attachment>,
         prompt: String
     ): Flow<String> {
-        return geminiApiService.streamChatResponse(history, attachments, prompt)
+        val custom = activeCustomProvider()
+        return if (custom != null) {
+            customAiService.streamChatResponse(custom, history, attachments, prompt)
+        } else {
+            geminiApiService.streamChatResponse(history, attachments, prompt)
+        }
     }
 
     suspend fun generateFollowUpSuggestions(history: List<ChatMessage>): List<String> {
-        return geminiApiService.generateSuggestions(history)
+        val custom = activeCustomProvider()
+        return if (custom != null) {
+            customAiService.generateSuggestions(custom, history)
+        } else {
+            geminiApiService.generateSuggestions(history)
+        }
     }
 
     suspend fun fetchAvailableModels(): List<GeminiModelOption> {
         return geminiApiService.fetchAvailableModels()
+    }
+
+    suspend fun fetchCustomProviderModels(
+        baseUrl: String,
+        apiKey: String,
+        providerType: AiProviderType
+    ): Result<List<String>> {
+        return customAiService.fetchModelsFromEndpoint(baseUrl, apiKey, providerType)
     }
 
     suspend fun exportTranscript(sessionId: String, format: String): String = withContext(Dispatchers.IO) {

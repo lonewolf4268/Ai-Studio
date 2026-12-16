@@ -8,6 +8,22 @@ enum class MessageSender {
     APP
 }
 
+enum class AiProviderType(val label: String) {
+    GEMINI("Google Gemini"),
+    OPENAI_COMPATIBLE("OpenAI-Compatible"),
+    ANTHROPIC("Anthropic Claude")
+}
+
+data class CustomAiProvider(
+    val id: String,
+    val name: String,
+    val providerType: AiProviderType = AiProviderType.OPENAI_COMPATIBLE,
+    val baseUrl: String,
+    val apiKey: String,
+    val modelId: String,
+    val supportsVision: Boolean = true
+) : Serializable
+
 data class Attachment(
     val uri: String,
     val mimeType: String,

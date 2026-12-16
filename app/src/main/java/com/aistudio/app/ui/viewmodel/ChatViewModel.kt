@@ -4,9 +4,11 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.aistudio.app.data.local.PreferencesManager
+import com.aistudio.app.data.model.AiProviderType
 import com.aistudio.app.data.model.Attachment
 import com.aistudio.app.data.model.ChatMessage
 import com.aistudio.app.data.model.ChatSession
+import com.aistudio.app.data.model.CustomAiProvider
 import com.aistudio.app.data.model.DefaultGeminiModels
 import com.aistudio.app.data.model.GeminiModelOption
 import com.aistudio.app.data.model.MessageSender
@@ -34,6 +36,8 @@ data class ChatUiState(
     val apiKey: String = "",
     val modelName: String = "gemini-2.5-flash",
     val availableModels: List<GeminiModelOption> = DefaultGeminiModels.chatModels,
+    val customProviders: List<CustomAiProvider> = emptyList(),
+    val activeCustomProviderId: String? = null,
     val isRefreshingModels: Boolean = false,
     val systemInstruction: String = "",
     val stagedAttachments: List<Attachment> = emptyList()
@@ -48,6 +52,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         ChatUiState(
             apiKey = preferencesManager.apiKey,
             modelName = preferencesManager.modelName,
+            customProviders = preferencesManager.getCustomProviders(),
+            activeCustomProviderId = preferencesManager.activeCustomProviderId,
             systemInstruction = preferencesManager.systemInstruction,
             isDarkMode = preferencesManager.isDarkMode,
             autoScroll = preferencesManager.autoScroll,
@@ -303,18 +309,19 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     val rawErr = e.message ?: ""
                     val currentKey = preferencesManager.apiKey.trim()
+                    val isUsingCustom = _uiState.value.activeCustomProviderId != null
 
                     val userFriendlyMsg = when {
-                        currentKey.isBlank() -> {
+                        !isUsingCustom && currentKey.isBlank() -> {
                             "⚠️ Gemini API Key Required\n\nTo start chatting with Gemini AI, please enter your API Key in Settings (tap the ⚙️ icon in the top bar)."
                         }
-                        rawErr.contains("API_KEY_INVALID", ignoreCase = true) ||
+                        !isUsingCustom && (rawErr.contains("API_KEY_INVALID", ignoreCase = true) ||
                         rawErr.contains("API key not valid", ignoreCase = true) ||
-                        rawErr.contains("unregistered callers", ignoreCase = true) -> {
+                        rawErr.contains("unregistered callers", ignoreCase = true)) -> {
                             "⚠️ Invalid Gemini API Key\n\nThe entered API Key was rejected by Google Gemini API. Please check your API Key in Settings (⚙️ icon).\n\nDetails: $rawErr"
                         }
                         else -> {
-                            "⚠️ Connection Error\n\n${rawErr.ifBlank { "Failed to connect to Gemini AI. Please check your internet connection and API Key." }}"
+                            "⚠️ Connection Error\n\n${rawErr.ifBlank { "Failed to connect to the AI provider. Please check your endpoint, API key, and internet connection." }}"
                         }
                     }
 
@@ -467,8 +474,58 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateModel(model: String) {
+        preferencesManager.activeCustomProviderId = null
         preferencesManager.modelName = model
-        _uiState.update { it.copy(modelName = model) }
+        _uiState.update { it.copy(modelName = model, activeCustomProviderId = null) }
+    }
+
+    fun selectCustomProvider(providerId: String) {
+        preferencesManager.activeCustomProviderId = providerId
+        _uiState.update { it.copy(activeCustomProviderId = providerId) }
+    }
+
+    fun saveCustomProvider(provider: CustomAiProvider, activate: Boolean = true) {
+        val currentList = _uiState.value.customProviders.toMutableList()
+        val existingIdx = currentList.indexOfFirst { it.id == provider.id }
+        if (existingIdx != -1) {
+            currentList[existingIdx] = provider
+        } else {
+            currentList.add(provider)
+        }
+        preferencesManager.saveCustomProviders(currentList)
+        val nextActiveId = if (activate) provider.id else _uiState.value.activeCustomProviderId
+        if (activate) {
+            preferencesManager.activeCustomProviderId = provider.id
+        }
+        _uiState.update {
+            it.copy(
+                customProviders = currentList,
+                activeCustomProviderId = nextActiveId
+            )
+        }
+    }
+
+    fun deleteCustomProvider(providerId: String) {
+        val updated = _uiState.value.customProviders.filterNot { it.id == providerId }
+        preferencesManager.saveCustomProviders(updated)
+        val wasActive = _uiState.value.activeCustomProviderId == providerId
+        if (wasActive) {
+            preferencesManager.activeCustomProviderId = null
+        }
+        _uiState.update {
+            it.copy(
+                customProviders = updated,
+                activeCustomProviderId = if (wasActive) null else it.activeCustomProviderId
+            )
+        }
+    }
+
+    suspend fun fetchCustomProviderModels(
+        baseUrl: String,
+        apiKey: String,
+        providerType: AiProviderType
+    ): Result<List<String>> {
+        return repository.fetchCustomProviderModels(baseUrl, apiKey, providerType)
     }
 
     fun refreshAvailableModels() {
